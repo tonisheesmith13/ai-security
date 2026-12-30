@@ -34,6 +34,10 @@ terraform {
       source  = "gitlabhq/gitlab"
       version = ">= 17.0.0"
     }
+    azuredevops = {
+      source  = "microsoft/azuredevops"
+      version = ">= 1.0.0"
+    }
   }
 }
 
@@ -95,4 +99,9 @@ provider "gitlab" {
   base_url         = local.gitlab_enabled ? "${local.gitlab_normalized_url}/api/v4/" : null
   token            = local.gitlab_enabled ? null : "unused-when-gitlab-inactive"
   early_auth_check = false
+}
+
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0002
+provider "azuredevops" {
+  org_service_url = local.ado_manage_resources ? trim(trimspace(var.ado.org_url), "/") : null
 }

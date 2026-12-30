@@ -30,6 +30,10 @@ locals {
 
   gitlab_enabled = var.gitlab != null
 
+  ado_enabled = var.ado != null
+
+  ado_manage_resources = var.ado != null && var.ado.manage_ado_resources
+
   gitlab_normalized_url = (
     var.gitlab != null
     ? trim(trimspace(var.gitlab.url), "/")
@@ -40,6 +44,7 @@ locals {
   enabled_hosts = toset(concat(
     local.github_enabled ? ["github"] : [],
     local.gitlab_enabled ? ["gitlab"] : [],
+    local.ado_enabled ? ["ado"] : [],
   ))
 
   effective_gcs_transit_bucket_name = (
@@ -74,6 +79,12 @@ locals {
       wif_pool_id        = "codemender-gitlab-wif-pool"
       wif_provider_id    = "codemender-gitlab-wif-provider"
     }
+    # Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0001
+    ado = {
+      service_account_id = "codemender-ado-wif-sa"
+      wif_pool_id        = "codemender-ado-wif-pool"
+      wif_provider_id    = "codemender-ado-wif-provider"
+    }
   }
 
   # Normalize map and list types across hosts so merge() has uniform object types.
@@ -92,6 +103,14 @@ locals {
         oidc_attribute_mapping   = tomap(module.gitlab[0].oidc_attribute_mapping)
         oidc_attribute_condition = module.gitlab[0].oidc_attribute_condition
         wif_principal_subpaths   = tolist(module.gitlab[0].wif_principal_subpaths)
+      }
+    } : {},
+    local.ado_enabled ? {
+      ado = {
+        oidc_issuer_uri          = module.ado[0].oidc_issuer_uri
+        oidc_attribute_mapping   = tomap(module.ado[0].oidc_attribute_mapping)
+        oidc_attribute_condition = module.ado[0].oidc_attribute_condition
+        wif_principal_subpaths   = tolist(module.ado[0].wif_principal_subpaths)
       }
     } : {},
   )
@@ -146,6 +165,29 @@ module "gitlab" {
   gcp_region                     = var.gcp_region
   gcp_workload_identity_provider = module.wif["gitlab"].gcp_workload_identity_provider
   gcp_service_account            = module.wif["gitlab"].gcp_service_account
+  gcs_transit_bucket_name        = local.effective_gcs_transit_bucket_name
+  cloud_run_job_name             = local.effective_cloud_run_job_name
+}
+
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0001
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0002
+module "ado" {
+  source = "./modules/ado"
+  count  = local.ado_enabled ? 1 : 0
+
+  org_url                        = var.ado.org_url
+  oidc_type                      = var.ado.oidc_type
+  org_id                         = var.ado.org_id
+  entra_tenant_id                = var.ado.entra_tenant_id
+  allowed_project_ids            = var.ado.allowed_project_ids
+  allowed_repo_ids               = var.ado.allowed_repo_ids
+  allowed_subject_ids            = var.ado.allowed_subject_ids
+  manage_ado_resources           = var.ado.manage_ado_resources
+  variable_group_name            = var.ado.variable_group_name
+  gcp_project_id                 = var.gcp_project_id
+  gcp_region                     = var.gcp_region
+  gcp_workload_identity_provider = module.wif["ado"].gcp_workload_identity_provider
+  gcp_service_account            = module.wif["ado"].gcp_service_account
   gcs_transit_bucket_name        = local.effective_gcs_transit_bucket_name
   cloud_run_job_name             = local.effective_cloud_run_job_name
 }

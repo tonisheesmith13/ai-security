@@ -55,3 +55,14 @@ output "next_step_gitlab_manual_setup" {
   description = "Manual setup instructions for CODEMENDER_GITLAB_TOKEN and GitLab Container Registry job image digest pinning (null when GitLab is inactive)."
   value       = local.gitlab_enabled ? module.gitlab[0].next_step_gitlab_manual_setup : null
 }
+
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0002
+output "ado_ci_variables" {
+  description = "Grouped map of the six non-secret Azure DevOps pipeline variables expected by cm-ado (null when ADO is inactive)."
+  value       = local.ado_enabled ? module.ado[0].ado_ci_variables : null
+}
+
+output "next_step_ado_manual_setup" {
+  description = "Manual setup instructions for ADO Build Service PR permissions, branch policies, and job image digest pinning (null when ADO is inactive)."
+  value       = local.ado_enabled ? module.ado[0].next_step_ado_manual_setup : null
+}

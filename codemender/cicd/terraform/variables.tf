@@ -70,6 +70,12 @@ variable "execution_mode" {
     condition     = var.gitlab == null || var.execution_mode == "cloud_run"
     error_message = "execution_mode must be 'cloud_run' when gitlab is configured; 'local' execution mode is not supported for GitLab CI."
   }
+
+  # Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0001
+  validation {
+    condition     = var.ado == null || var.execution_mode == "cloud_run"
+    error_message = "execution_mode must be 'cloud_run' when ado is configured; 'local' execution mode is not supported for Azure DevOps."
+  }
 }
 
 variable "gcs_transit_bucket_name" {
@@ -239,11 +245,12 @@ variable "github_owner" {
   validation {
     condition = (
       var.gitlab != null ||
+      var.ado != null ||
       trimspace(var.github_owner) != "" ||
       length(var.github_repositories) > 0 ||
       var.github_scope_type != "org"
     )
-    error_message = "At least one repository host must be configured: set GitHub inputs (github_owner, github_repositories, or github_scope_type) or configure the gitlab object."
+    error_message = "At least one repository host must be configured: set GitHub inputs (github_owner, github_repositories, or github_scope_type), configure the gitlab object, or configure the ado object."
   }
 }
 
@@ -341,5 +348,81 @@ variable "gitlab" {
       alltrue([for project_id in var.gitlab.allowed_project_ids : project_id != null && can(regex("^[1-9][0-9]*$", project_id))])
     )
     error_message = "Each entry in gitlab.allowed_project_ids must be a positive numeric GitLab project ID (digits only, no names, paths, or wildcards)."
+  }
+}
+
+# --- Azure DevOps Platform Configuration ---
+
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0001
+# Governing: docs/openspec/specs/tech/components/terraform-ado/spec.md#req-0002
+variable "ado" {
+  type = object({
+    org_url              = optional(string, "")
+    oidc_type            = optional(string, "ado")
+    org_id               = optional(string, "")
+    entra_tenant_id      = optional(string, "")
+    allowed_project_ids  = optional(list(string), [])
+    allowed_repo_ids     = optional(list(string), [])
+    allowed_subject_ids  = optional(list(string), [])
+    manage_ado_resources = optional(bool, false)
+    variable_group_name  = optional(string, "codemender-gcp")
+  })
+  default     = null
+  description = "Optional Azure DevOps WIF and Variable Group configuration. Set to activate ADO (requires execution_mode = 'cloud_run' and a regional gcp_region)."
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      contains(["ado", "entra"], var.ado.oidc_type)
+    )
+    error_message = "ado.oidc_type must be either 'ado' or 'entra'."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      trimspace(var.ado.org_url) == "" || can(regex("^https://[^/\\s?#]+(/[^\\s?#]*)?$", trimspace(var.ado.org_url)))
+    )
+    error_message = "ado.org_url must be empty or a valid HTTPS URL (for example, 'https://dev.azure.com/my-org')."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      !var.ado.manage_ado_resources || trimspace(var.ado.org_url) != ""
+    )
+    error_message = "ado.org_url is required when ado.manage_ado_resources is true."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      var.ado.oidc_type != "ado" || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", trimspace(var.ado.org_id)))
+    )
+    error_message = "ado.org_id must be a valid UUID/GUID when ado.oidc_type is 'ado'."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      var.ado.oidc_type != "entra" || can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", trimspace(var.ado.entra_tenant_id)))
+    )
+    error_message = "ado.entra_tenant_id must be a valid UUID/GUID when ado.oidc_type is 'entra'."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      var.ado.oidc_type != "ado" || (length(var.ado.allowed_project_ids) + length(var.ado.allowed_repo_ids) > 0)
+    )
+    error_message = "ado.allowed_project_ids or ado.allowed_repo_ids must contain at least one ID when ado.oidc_type is 'ado'."
+  }
+
+  validation {
+    condition = (
+      var.ado == null ? true :
+      var.ado.oidc_type != "entra" || length(var.ado.allowed_subject_ids) > 0
+    )
+    error_message = "ado.allowed_subject_ids must contain at least one Entra subject ID when ado.oidc_type is 'entra'."
   }
 }
