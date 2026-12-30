@@ -34,6 +34,9 @@ github = [
 gitlab = [
     "requests>=2.31.0,<3",
 ]
+ado = [
+    "requests>=2.31.0,<3",
+]
 
 # Governing: docs/openspec/specs/tech/components/repohost/spec.md#req-0009
 # Governing: docs/openspec/specs/tech/components/github/spec.md#req-0005
@@ -42,6 +45,7 @@ gitlab = [
 [project.scripts]
 cm-github = "repohost.github.__main__:main"
 cm-gitlab = "repohost.gitlab.__main__:main"
+cm-ado = "repohost.ado.__main__:main"
 
 [tool.uv.sources]
 codemender = { workspace = true }
