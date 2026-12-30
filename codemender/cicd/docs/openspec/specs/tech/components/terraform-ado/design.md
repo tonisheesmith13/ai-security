@@ -97,3 +97,16 @@ per-project Cloud Run multi-tenancy in V1.
   state, and print `next_step_ado_manual_setup` instructions for Build Service
   PR permissions (`Contribute to pull requests`), PR Build Validation / Status
   Check branch policies, and the digest-pinned `docker/ado.Dockerfile` image.
+- **Rationale:**
+  - **Single-apply convenience with safe opt-out:** Creating the Variable Group
+    automatically avoids typos in `GCP_WIF_PROVIDER` and resource names when the
+    operator has ADO permissions, while `manage_ado_resources = false` lets
+    GCP-only operators still deploy WIF and Cloud Run without ADO credentials.
+  - **No runtime secrets in Terraform state:** Keeping `CODEMENDER_ADO_TOKEN`
+    outside Terraform ensures runtime credentials are never persisted in state.
+  - **No public image hosting in Terraform:** Keeping `docker/ado.Dockerfile`
+    build/push outside Terraform matches the GitLab pattern and avoids forcing
+    a public Artifact Registry mirror for the slim wrapper image.
+- **Alternatives considered:**
+  - *Require ADO Variable Group creation unconditionally:* Blocks operators who
+    only have GCP permissions from running `terraform apply`.
